@@ -1,0 +1,15 @@
+.gradle/
+.idea/
+.kotlin/
+local.properties
+**/build/
+*.iml
+*.apk
+captures/
+.DS_Store
+*.jks
+*.keystore
+keystore.properties
+
+# 浏览器临时配置目录（图标渲染残留）
+icon_svg/edgeprof/

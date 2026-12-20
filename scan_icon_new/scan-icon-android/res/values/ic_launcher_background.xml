@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 背景层：柔和纯色，对应五边形底色 -->
+    <color name="ic_launcher_background">#EDEEF1</color>
+</resources>

@@ -11,6 +11,10 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // SoftGlass（com.github.HaoZai000.SoftGlass:softglass）经 JitPack 发布
+        maven("https://jitpack.io") {
+            content { includeGroupByRegex("com\\.github\\.HaoZai000.*") }
+        }
     }
 }
 

@@ -15,8 +15,8 @@ android {
         applicationId = "com.jiansao.lite"
         minSdk = 24
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.1.2"
+        versionCode = 5
+        versionName = "0.1.4"
         ndk {
             abiFilters.clear()
             abiFilters += "arm64-v8a"
@@ -51,4 +51,11 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:1.7.0")
     implementation("androidx.camera:camera-view:1.7.0")
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
+
+    // 更新检查：OkHttp 请求 Releases API + Gson 解析（照搬 NexioSchedule 依赖组合）
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.google.code.gson:gson:2.11.0")
+
+    // 柔光玻璃渲染引擎（NexioSchedule 同款）：采样/折射/连续圆角/模糊金字塔
+    implementation("com.github.HaoZai000.SoftGlass:softglass:0.1.12")
 }

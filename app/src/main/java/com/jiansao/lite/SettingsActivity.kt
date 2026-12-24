@@ -388,6 +388,7 @@ private fun SettingsContent(
     onBgScrim: (Float) -> Unit,
     onBack: () -> Unit,
 ) {
+    val context = LocalContext.current
     val scrollBehavior = MiuixScrollBehavior()
     val glassBackdrop = rememberLayerBackdrop(
         backgroundColor = colorScheme.surface
@@ -655,7 +656,7 @@ private fun SettingsContent(
                     ) {
                         BasicComponent(
                             title = "简扫 Lite",
-                            summary = "版本 0.1.2 · 校园洗浴与洗衣服务",
+                            summary = "版本 0.1.2 · 点击检查更新",
                             startAction = {
                                 Icon(
                                     Icons.Rounded.Description,
@@ -663,6 +664,9 @@ private fun SettingsContent(
                                     contentDescription = "简扫 Lite",
                                     tint = colorScheme.onBackground
                                 )
+                            },
+                            onClick = {
+                                context.startActivity(UpdateActivity.intent(context))
                             }
                         )
                     }

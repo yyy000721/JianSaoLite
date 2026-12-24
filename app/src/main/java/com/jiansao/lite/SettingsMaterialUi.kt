@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.BlurOn
 import androidx.compose.material.icons.filled.CallToAction
@@ -52,6 +54,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -99,6 +102,7 @@ fun SettingsMaterialContent(
     onBack: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val context = LocalContext.current
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -271,11 +275,25 @@ fun SettingsMaterialContent(
 
         // About card
         SettingsCard {
-            SettingsRowHead(
-                icon = Icons.Filled.Description,
-                title = "简扫 Lite",
-                summary = "版本 0.1.2 · 校园洗浴与洗衣服务",
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { context.startActivity(UpdateActivity.intent(context)) },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SettingsRowHead(
+                    icon = Icons.Filled.Description,
+                    title = "简扫 Lite",
+                    summary = "版本 0.1.2 · 点击检查更新",
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                Image(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(scheme.onSurfaceVariant),
+                )
+            }
         }
     }
 }

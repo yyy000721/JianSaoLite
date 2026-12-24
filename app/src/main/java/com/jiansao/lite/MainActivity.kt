@@ -247,6 +247,8 @@ private fun JianSaoApp() {
     // 返回两次退出：主界面第一次返回提示"再按一次退出"，2 秒内再按一次退出应用；
     // 登录浮层打开时第一次返回先关闭浮层。
     var lastBackAt by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
+    // 启动提醒弹窗的前台恢复计数：冷启动与每次回到前台各触发一次每日检查。
+    var updateResumeCount by remember { mutableIntStateOf(0) }
     BackHandler(enabled = isLoginVisible) {
         isLoginVisible = false
     }
@@ -264,6 +266,7 @@ private fun JianSaoApp() {
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
+                updateResumeCount++
                 val hasToken = userApi.hasToken()
                 if (isLoggedIn != hasToken) {
                     isLoggedIn = hasToken
@@ -294,6 +297,12 @@ private fun JianSaoApp() {
             lifecycleOwner.lifecycle.removeObserver(observer)
         }
     }
+
+    // 启动提醒弹窗：每日自动检查一次，发现新版本弹窗提醒（照搬 NexioSchedule UpdateDialog）。
+    UpdateDialog(
+        resumeCount = updateResumeCount,
+        onGoToUpdate = { context.startActivity(UpdateActivity.intent(context)) },
+    )
 
     LaunchedEffect(Unit) {
         if (userApi.hasToken()) {

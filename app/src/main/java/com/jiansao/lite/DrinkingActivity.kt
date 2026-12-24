@@ -9,22 +9,33 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,13 +46,19 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -94,6 +111,16 @@ private fun DrinkingScreen(
     var statusText by remember { mutableStateOf("正在获取饮水机…") }
     var isLoading by remember { mutableStateOf(false) }
     var canScan by remember { mutableStateOf(false) }
+
+    val prefs = remember(context) {
+        context.getSharedPreferences("jiansao_preferences", Context.MODE_PRIVATE)
+    }
+    var waterfallLayout by remember {
+        mutableStateOf(prefs.getBoolean("drinking_waterfall_layout", false))
+    }
+    var menuOpen by remember { mutableStateOf(false) }
+    var devicesByArea by remember { mutableStateOf<Map<Int, List<DrinkingDevice>>>(emptyMap()) }
+    var allDevicesLoading by remember { mutableStateOf(false) }
 
     val scannerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -174,7 +201,12 @@ private fun DrinkingScreen(
                 ?: defaultDeviceAreaId.takeIf { id -> loadedAreas.any { it.id == id } }
                 ?: loadedAreas.first().id
             selectedAreaId = targetAreaId
-            loadAreaDevices(targetAreaId)
+            if (waterfallLayout) {
+                devices = emptyList()
+                statusText = "正在获取全部楼层的饮水机…"
+            } else {
+                loadAreaDevices(targetAreaId)
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -193,9 +225,51 @@ private fun DrinkingScreen(
         }
     }
 
+    suspend fun loadAllAreaDevices() {
+        if (allDevicesLoading) return
+        val targets = areas
+        if (targets.isEmpty()) return
+        allDevicesLoading = true
+        try {
+            val map = withContext(Dispatchers.IO) {
+                val result = mutableMapOf<Int, List<DrinkingDevice>>()
+                targets.forEach { area ->
+                    result[area.id] = try {
+                        loadDrinkingDevices(userApi, area.id)
+                    } catch (e: Exception) {
+                        emptyList()
+                    }
+                }
+                result
+            }
+            devicesByArea = map
+            val total = map.values.sumOf { it.size }
+            val ready = map.values.sumOf { list -> list.count { it.status == "ready" } }
+            val running = map.values.sumOf { list -> list.count { it.status == "running" } }
+            statusText = listOf(
+                "全部 ${targets.size} 个楼层",
+                "共 $total 台",
+                "空闲 $ready",
+                "使用中 $running"
+            ).joinToString(" · ")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            statusText = "${e.message ?: "获取饮水机失败"} · 可直接扫码取水"
+        } finally {
+            allDevicesLoading = false
+        }
+    }
+
     LaunchedEffect(Unit) {
         canScan = userApi.hasToken()
         loadAll()
+    }
+
+    LaunchedEffect(waterfallLayout, areas) {
+        if (waterfallLayout && areas.isNotEmpty() && devicesByArea.isEmpty()) {
+            loadAllAreaDevices()
+        }
     }
 
     AppPageScaffold(
@@ -205,9 +279,10 @@ private fun DrinkingScreen(
         onBack = onBack,
         onRefresh = { scope.launch { loadAll() } },
         refreshEnabled = !isLoading,
+        onMenu = { menuOpen = true },
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            if (areas.isNotEmpty()) {
+            if (areas.isNotEmpty() && !waterfallLayout) {
                 LazyRow(
                     modifier = Modifier.fillMaxWidth(),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
@@ -236,8 +311,18 @@ private fun DrinkingScreen(
                     .weight(1f)
                     .fillMaxWidth()
             ) {
-                if (devices.isNotEmpty()) {
-                    LazyVerticalGrid(
+                when {
+                    waterfallLayout && areas.isNotEmpty() -> {
+                        DrinkingWaterfallContent(
+                            areas = areas,
+                            devicesByArea = devicesByArea,
+                            loading = allDevicesLoading,
+                            uiMode = uiMode,
+                            colors = colors,
+                        )
+                    }
+                    !waterfallLayout && devices.isNotEmpty() -> {
+                        LazyVerticalGrid(
                         columns = GridCells.Fixed(2),
                         modifier = Modifier
                             .fillMaxSize()
@@ -254,7 +339,8 @@ private fun DrinkingScreen(
                             )
                         }
                     }
-                } else {
+                    }
+                    else -> {
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
@@ -280,6 +366,7 @@ private fun DrinkingScreen(
                         )
                     }
                 }
+                }
             }
 
             Box(
@@ -297,6 +384,193 @@ private fun DrinkingScreen(
                     onClick = launchScanner,
                     modifier = Modifier.fillMaxWidth(),
                 )
+            }
+        }
+    }
+
+    if (menuOpen) {
+        val density = LocalDensity.current
+        val menuTopPx = WindowInsets.statusBars.getTop(density) + with(density) { 52.dp.roundToPx() }
+        val menuOffset = IntOffset(with(density) { 14.dp.roundToPx() }, menuTopPx)
+        Popup(
+            alignment = Alignment.TopEnd,
+            offset = menuOffset,
+            onDismissRequest = { menuOpen = false },
+            properties = PopupProperties(focusable = true)
+        ) {
+            AppCard(
+                uiMode = uiMode,
+                colors = colors,
+                cornerRadius = 20.dp,
+                contentPadding = PaddingValues(4.dp),
+                modifier = Modifier.width(250.dp)
+            ) {
+                DrinkingLayoutOption(
+                    uiMode = uiMode,
+                    colors = colors,
+                    title = "按楼层筛选",
+                    subtitle = "顶部切换楼层，只看该楼层的饮水机",
+                    selected = !waterfallLayout,
+                    onClick = {
+                        menuOpen = false
+                        if (waterfallLayout) {
+                            waterfallLayout = false
+                            prefs.edit().putBoolean("drinking_waterfall_layout", false).apply()
+                        }
+                    }
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 2.dp)
+                        .height(0.5.dp)
+                        .background(colors.outline.copy(alpha = 0.25f))
+                )
+                DrinkingLayoutOption(
+                    uiMode = uiMode,
+                    colors = colors,
+                    title = "瀑布流",
+                    subtitle = "楼层依次往下排，饮水机跟在楼层下面",
+                    selected = waterfallLayout,
+                    onClick = {
+                        menuOpen = false
+                        if (!waterfallLayout) {
+                            waterfallLayout = true
+                            prefs.edit().putBoolean("drinking_waterfall_layout", true).apply()
+                        }
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DrinkingLayoutOption(
+    uiMode: Int,
+    colors: AppColors,
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            AppText(
+                text = title,
+                uiMode = uiMode,
+                color = if (selected) colors.primary else colors.onSurface,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(Modifier.height(2.dp))
+            AppText(
+                text = subtitle,
+                uiMode = uiMode,
+                color = colors.onSurfaceVariant,
+                fontSize = 11.sp
+            )
+        }
+        if (selected) {
+            Image(
+                imageVector = Icons.Filled.Check,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                colorFilter = ColorFilter.tint(colors.primary)
+            )
+        }
+    }
+}
+
+@Composable
+private fun DrinkingWaterfallContent(
+    areas: List<DrinkingArea>,
+    devicesByArea: Map<Int, List<DrinkingDevice>>,
+    loading: Boolean,
+    uiMode: Int,
+    colors: AppColors,
+) {
+    if (loading && devicesByArea.isEmpty()) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            AppText(
+                text = "正在获取全部楼层的饮水机…",
+                uiMode = uiMode,
+                color = colors.onSurfaceVariant,
+                fontSize = 13.sp
+            )
+        }
+        return
+    }
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp),
+        contentPadding = PaddingValues(top = 4.dp, bottom = 16.dp)
+    ) {
+        areas.forEach { area ->
+            val list = devicesByArea[area.id].orEmpty()
+            val readyCount = list.count { it.status == "ready" }
+            item(key = "header_${area.id}") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 10.dp, bottom = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    AppText(
+                        text = area.name,
+                        uiMode = uiMode,
+                        color = colors.onSurface,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    AppText(
+                        text = if (list.isEmpty()) "暂无饮水机" else "空闲 $readyCount · 共 ${list.size} 台",
+                        uiMode = uiMode,
+                        color = colors.onSurfaceVariant,
+                        fontSize = 12.sp
+                    )
+                }
+            }
+            if (list.isEmpty()) {
+                item(key = "empty_${area.id}") {
+                    AppText(
+                        text = "该楼层暂时没有可用的饮水机",
+                        uiMode = uiMode,
+                        color = colors.onSurfaceVariant,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(top = 4.dp, bottom = 6.dp)
+                    )
+                }
+            } else {
+                list.chunked(2).forEachIndexed { rowIndex, rowDevices ->
+                    item(key = "row_${area.id}_$rowIndex") {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            rowDevices.forEach { device ->
+                                Box(modifier = Modifier.weight(1f)) {
+                                    DrinkingDeviceCard(
+                                        device = device,
+                                        uiMode = uiMode,
+                                        colors = colors,
+                                    )
+                                }
+                            }
+                            if (rowDevices.size == 1) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
             }
         }
     }

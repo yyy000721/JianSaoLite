@@ -229,6 +229,37 @@ fun rememberAppColors(uiMode: Int, cardAlpha: Float): AppColors {
     }
 }
 
+/** 顶部栏「更多」三点图标（material-icons-core 不含 MoreVert，自绘 24dp 版本）。 */
+private val MoreVertIcon: ImageVector = ImageVector.Builder(
+    name = "MoreVert",
+    defaultWidth = 24.dp,
+    defaultHeight = 24.dp,
+    viewportWidth = 24f,
+    viewportHeight = 24f,
+).apply {
+    path(fill = SolidColor(Color.Black)) {
+        // M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z
+        moveTo(12f, 8f)
+        curveTo(13.1f, 8f, 14f, 7.1f, 14f, 6f)
+        curveTo(14f, 4.9f, 13.1f, 4f, 12f, 4f)
+        curveTo(10.9f, 4f, 10f, 4.9f, 10f, 6f)
+        curveTo(10f, 7.1f, 10.9f, 8f, 12f, 8f)
+        close()
+        moveTo(12f, 10f)
+        curveTo(10.9f, 10f, 10f, 10.9f, 10f, 12f)
+        curveTo(10f, 13.1f, 10.9f, 14f, 12f, 14f)
+        curveTo(13.1f, 14f, 14f, 13.1f, 14f, 12f)
+        curveTo(14f, 10.9f, 13.1f, 10f, 12f, 10f)
+        close()
+        moveTo(12f, 16f)
+        curveTo(10.9f, 16f, 10f, 16.9f, 10f, 18f)
+        curveTo(10f, 19.1f, 10.9f, 20f, 12f, 20f)
+        curveTo(13.1f, 20f, 14f, 19.1f, 14f, 18f)
+        curveTo(14f, 16.9f, 13.1f, 16f, 12f, 16f)
+        close()
+    }
+}.build()
+
 private val PageLayoutIcon: ImageVector = ImageVector.Builder(
     name = "Layout",
     defaultWidth = 24.dp,
@@ -276,6 +307,7 @@ fun AppPageScaffold(
     onRefresh: (() -> Unit)? = null,
     refreshEnabled: Boolean = true,
     onLayout: (() -> Unit)? = null,
+    onMenu: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val uiMode = uiConfig.uiMode
@@ -307,6 +339,16 @@ fun AppPageScaffold(
                         )
                     }
                     Spacer(Modifier.weight(1f))
+                    if (onMenu != null) {
+                        AppBarCircleIconButton(onClick = onMenu) {
+                            Image(
+                                imageVector = MoreVertIcon,
+                                contentDescription = "更多",
+                                modifier = Modifier.size(22.dp),
+                                colorFilter = ColorFilter.tint(scheme.onSurface),
+                            )
+                        }
+                    }
                     if (onLayout != null) {
                         AppBarCircleIconButton(onClick = onLayout) {
                             Image(
@@ -401,6 +443,16 @@ fun AppPageScaffold(
                     }
                 },
                 actions = {
+                    if (onMenu != null) {
+                        GlassIconButton(onClick = onMenu) {
+                            MiuixIcon(
+                                imageVector = MoreVertIcon,
+                                contentDescription = "更多",
+                                tint = scheme.onBackground,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                    }
                     if (onLayout != null) {
                         GlassIconButton(onClick = onLayout) {
                             MiuixIcon(
